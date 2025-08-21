@@ -1,0 +1,129 @@
+{
+  "users": {
+    "5tY0yM3XSfPMfYCI0fYvzwKkZSu1": {
+      "email": "onlyadmin@gmail.com",
+      "displayName": "System Admin",
+      "role": "admin",
+      "createdAt": "__ts__"
+    },
+
+    "SV_UID_123": {
+      "email": "student1@example.com",
+      "displayName": "Student One",
+      "role": "student",
+      "pendingTeacher": false,
+      "createdAt": "__ts__"
+    },
+
+    "GV_CANDIDATE_001": {
+      "email": "candidate.teacher@example.com",
+      "displayName": "Teacher Candidate",
+      "role": "student",
+      "pendingTeacher": true,
+      "createdAt": "__ts__"
+    },
+
+    "GV_UID_001": {
+      "email": "teacher1@example.com",
+      "displayName": "Teacher One",
+      "role": "teacher",
+      "approvedBy": "5tY0yM3XSfPMfYCI0fYvzwKkZSu1",
+      "approvedAt": "__ts__",
+      "createdAt": "__ts__"
+    }
+  },
+
+  "teacherRequests": {
+    "GV_CANDIDATE_001": {
+      "userId": "GV_CANDIDATE_001",
+      "email": "candidate.teacher@example.com",
+      "status": "pending",
+      "requestedAt": "__ts__"
+    }
+  },
+
+  "courses": {
+    "MATH101": {
+      "title": "Toán 10 – Đại số",
+      "joinCode": "AB12CD",
+      "teacherId": "GV_UID_001",
+      "createdAt": "__ts__",
+      "_sub": {
+        "members": {
+          "GV_UID_001": { "role": "teacher", "joinedAt": "__ts__" },
+          "SV_UID_123": { "role": "student", "joinedAt": "__ts__" }
+        },
+        "exams": {
+          "EX_PRACTICE_01": {
+            "title": "Ôn tập: Phép tính cơ bản",
+            "type": "practice",
+            "duration": 20,
+            "status": "published",
+            "createdBy": "GV_UID_001",
+            "createdAt": "__ts__",
+            "_sub": {
+              "questions": {
+                "q1": { "text": "2 + 2 = ?", "options": ["3","4","5","6"], "correctIndex": 1 },
+                "q2": { "text": "9 − 4 = ?", "options": ["3","4","5","6"], "correctIndex": 2 },
+                "q3": { "text": "5 × 3 = ?", "options": ["8","15","10","12"], "correctIndex": 1 }
+              },
+              "attempts": {
+                "a1": {
+                  "studentId": "SV_UID_123",
+                  "answers": [1,2,1],
+                  "score": 67,
+                  "startedAt": "__ts__",
+                  "submittedAt": "__ts__"
+                }
+              }
+            }
+          },
+
+          "EX_QUIZ_01": {
+            "title": "Kiểm tra Chương 1",
+            "type": "quiz",
+            "duration": 30,
+            "status": "draft",
+            "createdBy": "GV_UID_001",
+            "createdAt": "__ts__",
+            "_sub": {
+              "questions": {
+                "q1": { "text": "Giá trị của |−7| là?", "options": ["−7","0","7","14"], "correctIndex": 2 },
+                "q2": { "text": "Nghiệm của 2x=10 là?", "options": ["x=4","x=5","x=10","x=8"], "correctIndex": 1 },
+                "q3": { "text": "3² bằng:", "options": ["6","9","12","3"], "correctIndex": 1 }
+              }
+            }
+          }
+        }
+      }
+    },
+
+    "PHY101": {
+      "title": "Vật lý 10 – Cơ học",
+      "joinCode": "GH67JK",
+      "teacherId": "GV_UID_001",
+      "createdAt": "__ts__",
+      "_sub": {
+        "members": {
+          "GV_UID_001": { "role": "teacher", "joinedAt": "__ts__" }
+        },
+        "exams": {
+          "__auto__": {
+            "title": "Ôn tập: Chuyển động thẳng",
+            "type": "practice",
+            "duration": 25,
+            "status": "published",
+            "createdBy": "GV_UID_001",
+            "createdAt": "__ts__",
+            "_sub": {
+              "questions": {
+                "q1": { "text": "Vận tốc đơn vị chuẩn là?", "options": ["m/s","km","N","J"], "correctIndex": 0 },
+                "q2": { "text": "Gia tốc ký hiệu là?", "options": ["v","a","s","t"], "correctIndex": 1 }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
