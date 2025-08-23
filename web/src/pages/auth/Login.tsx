@@ -1,41 +1,79 @@
 // src/pages/auth/Login.tsx
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { signInWithEmailAndPassword } from "firebase/auth";
 import { auth, db } from "../../lib/firebase";
 import { doc, getDoc } from "firebase/firestore";
 import AuthTabs from "../../components/auth/AuthTabs";
+import { useAuth } from "../../lib/auth";
 
 export default function Login() {
   const nav = useNavigate();
+  const { user: currentUser, loading: authLoading } = useAuth();
   const [email, setEmail] = useState("");
   const [pw, setPw] = useState("");
   const [show, setShow] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
+  // Nếu đã đăng nhập sẵn, tự điều hướng theo role
+  useEffect(() => {
+    const go = async () => {
+      if (authLoading || !currentUser) return;
+      try {
+        const snap = await getDoc(doc(db, "users", currentUser.uid));
+        const role = (snap.exists() ? (snap.data() as any).role : "student") as string;
+        if (role === "admin") nav("/admin", { replace: true });
+        else if (role === "teacher") nav("/teacher", { replace: true });
+        else nav("/student", { replace: true });
+      } catch (e) {
+        // fallback nếu đọc role lỗi
+        nav("/student", { replace: true });
+      }
+    };
+    go();
+  }, [authLoading, currentUser, nav]);
+
+  const mapFirebaseError = (code?: string): string => {
+    switch (code) {
+      case "auth/invalid-email":
+        return "Email không hợp lệ";
+      case "auth/user-disabled":
+        return "Tài khoản đã bị vô hiệu hoá";
+      case "auth/user-not-found":
+      case "auth/wrong-password":
+        return "Email hoặc mật khẩu không đúng";
+      case "auth/invalid-credential":
+        return "Thông tin đăng nhập không hợp lệ";
+      case "auth/network-request-failed":
+        return "Lỗi mạng. Vui lòng kiểm tra kết nối";
+      case "auth/too-many-requests":
+        return "Bạn thử quá nhiều lần. Vui lòng thử lại sau";
+      case "auth/operation-not-allowed":
+        return "Phương thức đăng nhập chưa được bật";
+      case "auth/invalid-api-key":
+      case "auth/configuration-not-found":
+        return "Cấu hình Firebase không hợp lệ. Kiểm tra biến môi trường";
+      default:
+        return "Đăng nhập thất bại";
+    }
+  };
+
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErr(null);
     setLoading(true);
     try {
-      const emailNorm = email.trim().toLowerCase();
-      const isEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailNorm);
-      if (!isEmail) {
-        throw new Error('Email không hợp lệ');
-      }
-
-      const cred = await signInWithEmailAndPassword(auth, emailNorm, pw);
+      const cred = await signInWithEmailAndPassword(auth, email, pw);
       const snap = await getDoc(doc(db, "users", cred.user.uid));
       const role = (snap.exists() ? (snap.data() as any).role : "student") as string;
       if (role === "admin") nav("/admin");
       else if (role === "teacher") nav("/teacher");
       else nav("/student");
     } catch (e: any) {
-      const msg: string = e?.message || "Đăng nhập thất bại";
-      if (msg.includes('auth/invalid-email')) setErr('Email không hợp lệ');
-      else if (msg.includes('auth/invalid-credential')) setErr('Sai email hoặc mật khẩu');
-      else setErr(msg);
+      // Hiển thị thông điệp thân thiện theo mã lỗi
+      const friendly = mapFirebaseError(e?.code);
+      setErr(friendly + (import.meta.env.DEV && e?.code ? ` (${e.code})` : ""));
     } finally {
       setLoading(false);
     }

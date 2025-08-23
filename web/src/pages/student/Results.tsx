@@ -1,89 +1,70 @@
-import { useEffect, useState } from 'react';
-import { auth, db } from '../../lib/firebase';
-import {
-  collection,
-  getDocs,
-  orderBy,
-  query,
-  where,
-  doc,
-  getDoc,
-} from 'firebase/firestore';
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { auth, db } from "../../lib/firebase";
+import { collectionGroup, getDoc, getDocs, orderBy, query, where } from "firebase/firestore";
 
-type AttemptRow = {
+type Row = {
   id: string;
+  courseId: string;
   examId: string;
   score: number;
-  submittedAt?: { seconds: number; nanoseconds: number };
-  examTitle?: string;
+  submittedAt: any;
+  title?: string;
 };
 
 export default function Results() {
-  const user = auth.currentUser;
-  const [rows, setRows] = useState<AttemptRow[]>([]);
+  const uid = auth.currentUser?.uid!;
+  const [items, setItems] = useState<Row[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const run = async () => {
-      if (!user) return;
-      setLoading(true);
-
-      const q1 = query(
-        collection(db, 'attempts'),
-        where('studentId', '==', user.uid),
-        orderBy('submittedAt', 'desc')
+    (async () => {
+      const q = query(
+        collectionGroup(db, "attempts"),
+        where("studentId", "==", uid),
+        orderBy("submittedAt", "desc")
       );
-      const snap = await getDocs(q1);
-      const attemptRows: AttemptRow[] = snap.docs.map((d) => ({
-        id: d.id,
-        ...(d.data() as any),
-      }));
-
-      // nạp tiêu đề exam
-      const withTitles: AttemptRow[] = [];
-      for (const r of attemptRows) {
-        const e = await getDoc(doc(db, 'exams', r.examId));
-        withTitles.push({ ...r, examTitle: e.exists() ? (e.data() as any).title : 'Exam' });
+      const snap = await getDocs(q);
+      const rows: Row[] = [];
+      for (const d of snap.docs) {
+        const examRef = d.ref.parent.parent!; // .../exams/{examId}
+        const courseRef = examRef.parent.parent!; // .../courses/{courseId}
+        const exam = await getDoc(examRef);
+        rows.push({
+          id: d.id,
+          courseId: courseRef.id,
+          examId: examRef.id,
+          score: (d.data() as any).score,
+          submittedAt: (d.data() as any).submittedAt,
+          title: (exam.data() as any)?.title,
+        });
       }
-      setRows(withTitles);
+      setItems(rows);
       setLoading(false);
-    };
-    run();
-  }, [user]);
+    })();
+  }, [uid]);
+
+  if (loading) return <div className="p-6">Đang tải kết quả…</div>;
 
   return (
-    <div className="p-6">
-      <h1 className="text-xl font-bold mb-4">Kết quả của tôi</h1>
-      {loading ? (
-        <div>Đang tải…</div>
-      ) : rows.length === 0 ? (
-        <div>Chưa có kết quả.</div>
-      ) : (
-        <div className="overflow-x-auto">
-          <table className="min-w-[680px] w-full text-sm">
-            <thead>
-              <tr className="text-left border-b">
-                <th className="py-2 pr-4">Bài kiểm tra</th>
-                <th className="py-2 pr-4">Điểm</th>
-                <th className="py-2">Thời gian nộp</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((r) => (
-                <tr key={r.id} className="border-b">
-                  <td className="py-2 pr-4">{r.examTitle}</td>
-                  <td className="py-2 pr-4 font-medium">{r.score}</td>
-                  <td className="py-2">
-                    {r.submittedAt
-                      ? new Date(r.submittedAt.seconds * 1000).toLocaleString()
-                      : '-'}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+    <div className="p-6 space-y-4">
+      <div className="text-sm text-gray-500">
+        <Link to="/student" className="hover:underline">← Quay lại</Link>
+      </div>
+      <h1 className="text-2xl font-bold text-green-900">Kết quả của tôi</h1>
+
+      <div className="space-y-2">
+        {items.map((r) => (
+          <div key={r.id} className="rounded-xl border p-3 bg-white flex items-center justify-between">
+            <div>
+              <div className="font-medium">{r.title ?? r.examId}</div>
+              <div className="text-xs text-gray-500">Exam: {r.examId} • Course: {r.courseId}</div>
+            </div>
+            <div className="text-green-700 font-semibold">{r.score}%</div>
+          </div>
+        ))}
+        {items.length === 0 && <div className="text-sm text-gray-500">Chưa có bài nộp.</div>}
+      </div>
     </div>
   );
 }

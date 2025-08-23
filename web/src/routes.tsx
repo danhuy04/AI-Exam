@@ -1,6 +1,9 @@
 // src/routes.tsx (react-router v6+)
 import { createBrowserRouter, Navigate  } from 'react-router-dom';
 
+import Results from './pages/student/Results';
+// import StudentCoursePage from './pages/student/CoursePage'; 
+
 import Login from './pages/auth/Login';
 import Register from './pages/auth/Register';
 
@@ -34,19 +37,20 @@ export const router = createBrowserRouter([
 
   // STUDENT
   {
-    path: '/student',
-    element: (
-      <ProtectedRoute>
-        <RoleGuard allow={['student']}>
-          <StudentLayout />
-        </RoleGuard>
-      </ProtectedRoute>
-    ),
-    children: [
-      { index: true, element: <StudentHome /> },
-      { path: 'exam/:id', element: <ExamTake /> },
-    ],
-  },
+  path: '/student',
+  element: (
+    <ProtectedRoute>
+      <RoleGuard allow={['student']}>
+        <StudentLayout />
+      </RoleGuard>
+    </ProtectedRoute>
+  ),
+  children: [
+    { path: '', element: <StudentHome /> }, // Dashboard
+    { path: 'course/:courseId/exam/:examId', element: <ExamTake /> }, // ← Sửa path
+    { path: 'results', element: <Results /> },
+  ],
+},
 
   // TEACHER
   {

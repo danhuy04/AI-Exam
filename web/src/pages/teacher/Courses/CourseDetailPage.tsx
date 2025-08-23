@@ -8,7 +8,7 @@ import { publishExam, deleteExam } from "../../../services/exams";
 export default function CourseDetailPage() {
   const { courseId } = useParams();
   const [course, setCourse] = useState<any>(null);
-  const { rows: exams } = useExams(courseId);
+  const { rows: exams } = useExams(courseId, "teacher");
   const nav = useNavigate();
 
   useEffect(() => { (async () => setCourse(await getCourse(courseId!)))(); }, [courseId]);

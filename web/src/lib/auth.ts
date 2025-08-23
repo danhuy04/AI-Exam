@@ -15,10 +15,18 @@ export function useAuth() {
 export function useRole(uid?: string) {
   const [role, setRole] = useState<'student'|'teacher'|'admin'|null>(null);
   useEffect(() => {
-    if (!uid) return;
-    return onSnapshot(doc(db, 'users', uid), (snap) => {
-      setRole((snap.data()?.role as any) ?? 'student');
-    });
+    if (!uid) { setRole(null); return; }
+    return onSnapshot(
+      doc(db, 'users', uid),
+      (snap) => {
+        setRole((snap.data()?.role as any) ?? 'student');
+      },
+      (error) => {
+        console.error('useRole Firestore error:', error);
+        // Fallback để tránh treo ở màn "Loading role…"
+        setRole('student');
+      }
+    );
   }, [uid]);
   return role;
 }
