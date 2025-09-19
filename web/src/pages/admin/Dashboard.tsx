@@ -1,20 +1,36 @@
 import { useEffect, useState } from 'react';
 import { db } from '../../lib/firebase';
-import { collection, getCountFromServer } from 'firebase/firestore';
+import { collection, getCountFromServer, query, where, getDocs } from 'firebase/firestore';
 
 export default function AdminDashboard() {
-  const [counts, setCounts] = useState({ users: 0, exams: 0, attempts: 0 });
+  const [counts, setCounts] = useState({ users: 0, exams: 0 });
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     const run = async () => {
       setLoading(true);
-      const [u, e, a] = await Promise.all([
-        getCountFromServer(collection(db, 'users')),
-        getCountFromServer(collection(db, 'exams')),
-        getCountFromServer(collection(db, 'attempts')),
-      ]);
-      setCounts({ users: u.data().count, exams: e.data().count, attempts: a.data().count });
+      
+      // Đếm người dùng (loại trừ admin)
+      const usersCount = await getCountFromServer(query(collection(db, 'users'), where('role', '!=', 'admin')));
+      
+      // Đếm đề thi từ tất cả courses
+      let examsCount = 0;
+      try {
+        const coursesSnapshot = await getDocs(collection(db, 'courses'));
+        const examCountPromises = coursesSnapshot.docs.map(async (courseDoc) => {
+          const examsSnapshot = await getDocs(collection(db, 'courses', courseDoc.id, 'exams'));
+          return examsSnapshot.size;
+        });
+        const examCounts = await Promise.all(examCountPromises);
+        examsCount = examCounts.reduce((sum, count) => sum + count, 0);
+      } catch (error) {
+        console.error('Error counting exams:', error);
+      }
+
+      setCounts({ 
+        users: usersCount.data().count, 
+        exams: examsCount
+      });
       setLoading(false);
     };
     run();
@@ -26,10 +42,9 @@ export default function AdminDashboard() {
       {loading ? (
         <div>Đang tải…</div>
       ) : (
-        <div className="grid md:grid-cols-3 gap-4">
+        <div className="grid md:grid-cols-2 gap-4">
           <StatCard label="Người dùng" value={counts.users} />
           <StatCard label="Đề thi" value={counts.exams} />
-          <StatCard label="Bài nộp" value={counts.attempts} />
         </div>
       )}
     </div>

@@ -15,10 +15,31 @@ export default function Register() {
   const [err, setErr] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
+  const mapFirebaseError = (code?: string): string => {
+    switch (code) {
+      case "auth/invalid-email":
+        return "Email không hợp lệ";
+      case "auth/email-already-in-use":
+        return "Email đã được sử dụng bởi tài khoản khác";
+      case "auth/weak-password":
+        return "Mật khẩu quá yếu (cần ít nhất 6 ký tự)";
+      case "auth/operation-not-allowed":
+        return "Phương thức đăng ký chưa được bật";
+      case "auth/network-request-failed":
+        return "Lỗi mạng. Vui lòng kiểm tra kết nối";
+      case "auth/invalid-api-key":
+      case "auth/configuration-not-found":
+        return "Cấu hình Firebase không hợp lệ";
+      default:
+        return "Đăng ký thất bại. Vui lòng thử lại";
+    }
+  };
+
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErr(null);
     setLoading(true);
+    
     try {
       const emailNorm = email.trim().toLowerCase();
       const isEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailNorm);
@@ -26,26 +47,56 @@ export default function Register() {
         throw new Error('Email không hợp lệ');
       }
 
-      const cred = await createUserWithEmailAndPassword(auth, emailNorm, pw);
-      if (name) await updateProfile(cred.user, { displayName: name });
+      if (pw.length < 6) {
+        throw new Error('Mật khẩu phải có ít nhất 6 ký tự');
+      }
 
-      // Tạo hồ sơ user: mặc định student, có cờ xin làm GV nếu chọn
-      await setDoc(doc(db, "users", cred.user.uid), {
+      console.log('Đang tạo tài khoản với email:', emailNorm);
+
+      // Tạo tài khoản trong Firebase Auth
+      const cred = await createUserWithEmailAndPassword(auth, emailNorm, pw);
+      console.log('Đã tạo tài khoản Auth thành công:', cred.user.uid);
+
+      // Cập nhật profile nếu có tên
+      if (name) {
+        await updateProfile(cred.user, { displayName: name });
+        console.log('Đã cập nhật profile');
+      }
+
+      // Tạo hồ sơ user trong Firestore
+      const userData = {
         email: emailNorm,
         displayName: name || null,
-        role: "student",
-        pendingTeacher: asTeacher,
+        role: "student", // Tất cả đều bắt đầu là student
+        wantTeacher: asTeacher, // Đánh dấu muốn làm giáo viên
         createdAt: serverTimestamp(),
-      });
+        approved: true, // Tất cả đều được duyệt để có thể đăng nhập
+      };
 
-      // Điều hướng
-      nav("/student");
+      await setDoc(doc(db, "users", cred.user.uid), userData);
+      console.log('Đã lưu thông tin user vào Firestore');
+
+      // Hiển thị thông báo thành công
+      if (asTeacher) {
+        alert(`Đăng ký thành công! Tài khoản giáo viên của bạn đang chờ duyệt. Chào mừng ${name || emailNorm}!`);
+        nav("/student"); // Giáo viên chờ duyệt sẽ vào trang student trước
+      } else {
+        alert(`Đăng ký thành công! Chào mừng ${name || emailNorm}!`);
+        nav("/student");
+      }
+
     } catch (e: any) {
-      const msg: string = e?.message || "Đăng ký thất bại";
-      // Thu gọn lỗi Firebase phổ biến
-      if (msg.includes('auth/invalid-email')) setErr('Email không hợp lệ');
-      else if (msg.includes('auth/email-already-in-use')) setErr('Email đã được sử dụng');
-      else setErr(msg);
+      console.error("Lỗi đăng ký:", e);
+      
+      let errorMessage = "Đăng ký thất bại";
+      
+      if (e.code) {
+        errorMessage = mapFirebaseError(e.code);
+      } else if (e.message) {
+        errorMessage = e.message;
+      }
+      
+      setErr(errorMessage + (import.meta.env.DEV && e?.code ? ` (${e.code})` : ""));
     } finally {
       setLoading(false);
     }
@@ -73,80 +124,93 @@ export default function Register() {
           <AuthTabs />
 
           {err && (
-            <div className="mt-4 text-sm bg-red-50 text-red-700 border border-red-100 rounded-lg p-3">
-              {err}
+            <div className="mt-4 p-3 bg-red-50 border border-red-200 rounded-lg">
+              <p className="text-red-600 text-sm">{err}</p>
             </div>
           )}
 
           <form onSubmit={onSubmit} className="mt-6 space-y-4">
             <div>
-              <label className="text-sm text-gray-600">Họ và tên (tuỳ chọn)</label>
+              <label htmlFor="name" className="block text-sm font-medium text-gray-700 mb-1">
+                Họ và tên (tuỳ chọn)
+              </label>
               <input
+                id="name"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                className="mt-1 w-full rounded-xl border-gray-200 focus:border-green-400 focus:ring-green-400"
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent"
                 placeholder="Nguyễn Văn A"
               />
             </div>
 
             <div>
-              <label className="text-sm text-gray-600">Email</label>
+              <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-1">
+                Email
+              </label>
               <input
+                id="email"
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="mt-1 w-full rounded-xl border-gray-200 focus:border-green-400 focus:ring-green-400"
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent"
                 placeholder="you@example.com"
                 required
               />
             </div>
 
             <div>
-              <label className="text-sm text-gray-600">Mật khẩu (≥ 6 ký tự)</label>
-              <div className="relative mt-1">
+              <label htmlFor="password" className="block text-sm font-medium text-gray-700 mb-1">
+                Mật khẩu
+              </label>
+              <div className="relative">
                 <input
+                  id="password"
                   type={show ? "text" : "password"}
                   value={pw}
                   onChange={(e) => setPw(e.target.value)}
-                  className="w-full rounded-xl border-gray-200 pr-12 focus:border-green-400 focus:ring-green-400"
+                  className="w-full px-3 py-2 pr-10 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent"
                   placeholder="••••••••"
                   required
+                  minLength={6}
                 />
                 <button
                   type="button"
-                  onClick={() => setShow((v) => !v)}
-                  className="absolute inset-y-0 right-3 text-gray-400 hover:text-green-600"
-                  aria-label="toggle password"
+                  onClick={() => setShow(!show)}
+                  className="absolute inset-y-0 right-0 pr-3 flex items-center"
                 >
-                  {show ? "🙈" : "👁️"}
+                  {show ? "👁️" : "👁️‍🗨️"}
                 </button>
               </div>
+              <p className="mt-1 text-xs text-gray-500">Mật khẩu phải có ít nhất 6 ký tự</p>
             </div>
 
-            <label className="flex items-center gap-2 text-sm text-gray-700">
+            <div className="flex items-center">
               <input
+                id="asTeacher"
                 type="checkbox"
                 checked={asTeacher}
                 onChange={(e) => setAsTeacher(e.target.checked)}
-                className="rounded border-gray-300 text-green-600 focus:ring-green-500"
+                className="h-4 w-4 text-green-600 focus:ring-green-500 border-gray-300 rounded"
               />
-              Đăng ký với vai trò <b className="text-green-700 ml-1">Giáo viên</b> (gửi yêu cầu duyệt)
-            </label>
+              <label htmlFor="asTeacher" className="ml-2 block text-sm text-gray-700">
+                Tôi muốn đăng ký làm giáo viên
+              </label>
+            </div>
 
             <button
+              type="submit"
               disabled={loading}
-              className="w-full mt-2 rounded-xl bg-green-600 text-white py-3 font-medium hover:bg-green-700 disabled:opacity-60"
+              className="w-full bg-green-600 text-white py-2 px-4 rounded-lg hover:bg-green-700 focus:ring-2 focus:ring-green-500 focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
             >
-              {loading ? "Đang tạo tài khoản..." : "Đăng ký"}
+              {loading ? "Đang đăng ký..." : "Đăng ký"}
             </button>
           </form>
 
-          <p className="mt-6 text-center text-sm text-gray-600">
-            Đã có tài khoản?{" "}
-            <Link to="/login" className="text-green-700 font-semibold hover:underline">
-              Đăng nhập
+          <div className="mt-6 text-center">
+            <Link to="/login" className="text-green-600 hover:text-green-700 text-sm">
+              Đã có tài khoản? Đăng nhập ngay
             </Link>
-          </p>
+          </div>
         </div>
       </div>
     </div>

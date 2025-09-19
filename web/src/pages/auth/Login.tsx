@@ -1,83 +1,91 @@
 // src/pages/auth/Login.tsx
+
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import type { User } from "firebase/auth";
 import { signInWithEmailAndPassword } from "firebase/auth";
 import { auth, db } from "../../lib/firebase";
 import { doc, getDoc } from "firebase/firestore";
 import AuthTabs from "../../components/auth/AuthTabs";
-import { useAuth } from "../../lib/auth";
+import { useAuth } from "../../providers/AuthProvider";
+
+type UserProfile = {
+  role: "admin" | "teacher" | "student";
+};
 
 export default function Login() {
   const nav = useNavigate();
-  const { user: currentUser, loading: authLoading } = useAuth();
-  const [email, setEmail] = useState("");
-  const [pw, setPw] = useState("");
-  const [show, setShow] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
+  const { fbUser: currentUser, loading: authLoading } = useAuth();
+  const [email, setEmail] = useState("");
+  const [pw, setPw] = useState("");
+  const [show, setShow] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
 
-  // Nếu đã đăng nhập sẵn, tự điều hướng theo role
-  useEffect(() => {
-    const go = async () => {
-      if (authLoading || !currentUser) return;
-      try {
-        const snap = await getDoc(doc(db, "users", currentUser.uid));
-        const role = (snap.exists() ? (snap.data() as any).role : "student") as string;
-        if (role === "admin") nav("/admin", { replace: true });
-        else if (role === "teacher") nav("/teacher", { replace: true });
-        else nav("/student", { replace: true });
-      } catch (e) {
-        // fallback nếu đọc role lỗi
-        nav("/student", { replace: true });
-      }
-    };
-    go();
-  }, [authLoading, currentUser, nav]);
+   // Điều hướng dựa trên vai trò người dùng sau khi đăng nhập
+  const handleRoleBasedNavigation = async (user: User) => {
+    try {
+      const snap = await getDoc(doc(db, "users", user.uid));
+      const profile = snap.exists() ? (snap.data() as UserProfile) : null;
+      const role = profile?.role || "student"; // Mặc định là student nếu không có role
+      // Ghi log vai trò người dùng
+      console.log(`User ${user.email} logged in with role: ${role}`);
 
-  const mapFirebaseError = (code?: string): string => {
+      switch (role) {
+        case "admin":
+          nav("/admin", { replace: true });
+          break;
+        case "teacher":
+          nav("/teacher", { replace: true });
+          break;
+        default:
+          nav("/student", { replace: true });
+          break;
+      }
+    } catch (error) {
+      
+      console.error("Failed to fetch user role, defaulting to student.", error);
+      nav("/student", { replace: true });
+    }
+  };
+    // Khi trạng thái xác thực thay đổi, nếu đã đăng nhập thì điều hướng đến trang phù hợp
+  useEffect(() => {
+    if (!authLoading && currentUser) {
+      handleRoleBasedNavigation(currentUser);
+    }
+  }, [authLoading, currentUser]); 
+ 
+  const mapFirebaseError = (code?: string): string => {
+
     switch (code) {
-      case "auth/invalid-email":
-        return "Email không hợp lệ";
-      case "auth/user-disabled":
-        return "Tài khoản đã bị vô hiệu hoá";
-      case "auth/user-not-found":
-      case "auth/wrong-password":
-        return "Email hoặc mật khẩu không đúng";
-      case "auth/invalid-credential":
-        return "Thông tin đăng nhập không hợp lệ";
-      case "auth/network-request-failed":
-        return "Lỗi mạng. Vui lòng kiểm tra kết nối";
-      case "auth/too-many-requests":
-        return "Bạn thử quá nhiều lần. Vui lòng thử lại sau";
-      case "auth/operation-not-allowed":
-        return "Phương thức đăng nhập chưa được bật";
-      case "auth/invalid-api-key":
-      case "auth/configuration-not-found":
-        return "Cấu hình Firebase không hợp lệ. Kiểm tra biến môi trường";
-      default:
-        return "Đăng nhập thất bại";
-    }
-  };
-
-  const onSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setErr(null);
-    setLoading(true);
-    try {
-      const cred = await signInWithEmailAndPassword(auth, email, pw);
-      const snap = await getDoc(doc(db, "users", cred.user.uid));
-      const role = (snap.exists() ? (snap.data() as any).role : "student") as string;
-      if (role === "admin") nav("/admin");
-      else if (role === "teacher") nav("/teacher");
-      else nav("/student");
-    } catch (e: any) {
-      // Hiển thị thông điệp thân thiện theo mã lỗi
-      const friendly = mapFirebaseError(e?.code);
-      setErr(friendly + (import.meta.env.DEV && e?.code ? ` (${e.code})` : ""));
-    } finally {
-      setLoading(false);
-    }
-  };
+      case "auth/invalid-email": return "Email không hợp lệ";
+      case "auth/user-disabled": return "Tài khoản đã bị vô hiệu hoá";
+      case "auth/user-not-found":
+      case "auth/wrong-password":
+      case "auth/invalid-credential": return "Email hoặc mật khẩu không đúng";
+      case "auth/network-request-failed": return "Lỗi mạng. Vui lòng kiểm tra kết nối";
+      case "auth/too-many-requests": return "Bạn thử quá nhiều lần. Vui lòng thử lại sau";
+      case "auth/operation-not-allowed": return "Phương thức đăng nhập chưa được bật";
+      case "auth/invalid-api-key":
+      case "auth/configuration-not-found": return "Cấu hình Firebase không hợp lệ. Kiểm tra biến môi trường";
+      default: return "Đăng nhập thất bại";
+    }
+  };
+ // Xử lý khi người dùng nhấn nút đăng nhập
+  const onSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErr(null);
+    setLoading(true);
+    try {
+      const cred = await signInWithEmailAndPassword(auth, email, pw); // Đăng nhập với Firebase Auth
+    
+    } catch (e: any) {
+      const friendly = mapFirebaseError(e?.code);
+      setErr(friendly + (import.meta.env.DEV && e?.code ? ` (${e.code})` : ""));
+    } finally {
+      setLoading(false);
+    }
+  };
 
   return (
     <div className="min-h-screen auth-gradient flex items-center justify-center px-4">
@@ -106,7 +114,7 @@ export default function Login() {
               <label className="text-sm text-gray-600">Mật khẩu</label>
               <div className="relative mt-1">
                 <input type={show ? "text" : "password"} value={pw} onChange={(e)=>setPw(e.target.value)}
-                       className="w-full rounded-xl border-gray-200 pr-12 focus:border-green-400 focus:ring-green-400"
+                       className="mt-1 w-full rounded-xl border-gray-200 pr-12 focus:border-green-400 focus:ring-green-400"
                        placeholder="••••••••" required />
                 <button type="button" onClick={()=>setShow(v=>!v)}
                         className="absolute inset-y-0 right-3 text-gray-400 hover:text-green-600" aria-label="toggle password">

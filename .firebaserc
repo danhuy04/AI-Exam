@@ -1,5 +1,7 @@
 {
   "projects": {
     "default": "ai-exam-4b02a"
-  }
+  },
+  "targets": {},
+  "etags": {}
 }

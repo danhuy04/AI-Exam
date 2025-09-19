@@ -50,7 +50,6 @@ async function commitChunks(ops) {
   }
 }
 
-// Hàm ghi collection đệ quy
 async function writeCollection(colRef, colData, pendingOps) {
   for (const [docId, docBody] of Object.entries(colData)) {
     if (!isPlainObject(docBody)) {

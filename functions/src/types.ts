@@ -10,7 +10,7 @@ export type Question = z.infer<typeof QuestionSchema>;
 export const GenerateExamInputSchema = z.object({
   topic: z.string().min(3),
   numQuestions: z.number().int().min(1).max(50),
-  type: z.enum(["quiz", "practice"]).default("quiz")
+  type: z.enum(["test", "practice"]).default("practice")
 });
 export type GenerateExamInput = z.infer<typeof GenerateExamInputSchema>;
 

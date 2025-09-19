@@ -1,0 +1,10 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Quy tắc này cho phép bất kỳ ai đã đăng nhập
+    // đều có quyền đọc và ghi tất cả các document.
+    match /{document=**} {
+      allow read, write: if request.auth != null;
+    }
+  }
+}
